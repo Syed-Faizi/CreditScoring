@@ -1,0 +1,58 @@
+version: "2026.12-poc2"
+scoring:
+  champion: tabpfn
+  shadows: [scorecard]
+  agreement_max_band_gap: 1
+tabpfn:
+  model_version: v2                # Apache-2.0 + attribution. 2.5+ needs a token
+  context_path: data/context.parquet
+  context_rows: 1000
+  max_rows: 10000                  # v2's supported context size
+  device: cpu
+  n_estimators: 4
+  seed: 42
+llm:
+  provider: cloudflare             # <- switch here: cloudflare | lmstudio | stub
+  # Any OpenAI-compatible server works: copy a block and change the values.
+  #   ${NAME} is filled from .env. Keys are never written in this file.
+  #   model: null -> first model the server lists
+  #   json_schema: send the output schema to the server; answers are validated here either way
+  #   health_path: null -> the server has no cheap way to check it
+  providers:
+    cloudflare:
+      base_url: "https://api.cloudflare.com/client/v4/accounts/${CLOUDFLARE_ACCOUNT_ID}/ai/v1"
+      api_key_env: CLOUDFLARE_API_TOKEN
+      model: "@cf/meta/llama-3.3-70b-instruct-fp8-fast"
+      health_path: null
+      json_schema: false           # its schema mode nulls fields that are in the text
+    lmstudio:
+      base_url: "http://100.88.82.64:1234/v1"   # env override LLM_BASE_URL
+      api_key_env: null
+      model: null
+      health_path: models
+      json_schema: true
+    stub:                          # python tools/stub_llm.py
+      base_url: "http://127.0.0.1:1235/v1"
+      api_key_env: null
+      model: null
+      health_path: models
+      json_schema: true
+  timeout: 120
+  connect_timeout: 3
+  temperature: 0.1
+  max_tokens: 4000                 # stops a runaway answer from blocking the server
+  max_retries: 2
+  backoff_seconds: 0.5
+  circuit_failures: 3
+  circuit_reset_seconds: 60
+ecib:
+  min_confidence: 0.85
+verification:
+  require_documents: true          # no uploaded documents -> human review
+  max_ecib_age_days: 90
+audit:
+  db_path: data/audit.db
+simulation:
+  portfolio_path: data/portfolio_scored.parquet
+  lgd: 0.45
+  annual_margin_pct: 8.0

@@ -1,0 +1,4 @@
+# Values used by the core banking checks. Bump `version` when you change one.
+version: "2026.12-poc1"
+require_salary_account: true       # no NBP salary account -> DECLINE
+income_tolerance_pct: 15           # larger gap between declared and credited salary -> REVIEW

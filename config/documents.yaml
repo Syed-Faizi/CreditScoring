@@ -1,0 +1,60 @@
+# Documents the applicant uploads, and what the LLM must read from each one.
+# This file builds the prompt: add a field here and it is extracted.
+#   type: text | number | integer | date | choice (with values)
+#   application_field: where the value goes in the loan application. The first
+#     document that has a value supplies it; later ones must agree with it.
+#   evidence: false = the applicant's own choice, so it may be edited freely.
+#     Any other edited or hand-typed value sends the case to human review.
+version: "2026.12-poc1"
+ocr:
+  tesseract_cmd: null              # null -> PATH, then the usual Windows folder
+  languages: eng
+  pdf_dpi: 300
+  min_text_layer_chars: 40         # a PDF page with less text is treated as a scan
+  min_confidence: 60               # mean word confidence, 0-100
+max_salary_slip_age_days: 100
+name_similarity: 0.85
+documents:
+  cnic:
+    title: CNIC
+    required: true
+    fields:
+      name: {type: text, hint: "Full name of the card holder, not the father's name", application_field: name}
+      father_name: {type: text, hint: Father's or husband's name}
+      cnic: {type: text, hint: "Identity number, 13 digits, keep the dashes", application_field: cnic}
+      date_of_birth: {type: date, application_field: date_of_birth}
+      date_of_expiry: {type: date, application_field: cnic_expiry}
+  salary_slip:
+    title: SALARY SLIP
+    required: true
+    fields:
+      employee_name: {type: text, application_field: name}
+      cnic: {type: text, application_field: cnic}
+      employer_name: {type: text, hint: Department or organisation}
+      grade: {type: integer, hint: "BPS grade number only, BPS-17 is 17", application_field: designation_grade}
+      net_salary: {type: number, hint: "Net pay after deductions, never gross pay", application_field: net_monthly_income}
+      pay_month: {type: date, hint: First day of the salary month}
+  employment_certificate:
+    title: EMPLOYMENT CERTIFICATE
+    required: true
+    fields:
+      employee_name: {type: text, application_field: name}
+      cnic: {type: text, application_field: cnic}
+      date_of_joining: {type: date, hint: Date the service started, application_field: job_start_date}
+      grade: {type: integer, hint: BPS grade number only, application_field: designation_grade}
+      employment_type: {type: choice, values: [permanent, contractual, daily_wage], hint: "regular means permanent", application_field: employment_type}
+      employer_type: {type: choice, values: [federal, provincial, autonomous, semi_govt], hint: Only if the document states it, application_field: employer_type}
+  application_form:
+    title: LOAN APPLICATION FORM
+    required: true
+    fields:
+      applicant_name: {type: text, application_field: name}
+      cnic: {type: text, application_field: cnic}
+      requested_amount: {type: number, application_field: requested_amount, evidence: false}
+      tenure_months: {type: integer, hint: "In months, 4 years is 48", application_field: requested_tenure_months, evidence: false}
+      dependents: {type: integer, application_field: dependents}
+      residence_status: {type: choice, values: [owned, family, govt_provided, rented], application_field: residence_status}
+  # Read by its own extractor, because it holds nested tables.
+  ecib:
+    title: ECIB REPORT
+    required: true

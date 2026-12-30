@@ -1,0 +1,10 @@
+version: "2026.12-poc2"
+# Bands are assigned on PD so that every engine shares one scale.
+# First band whose max_pd is >= pd wins. multiplier must be within [0, 1]:
+# a band may shrink an offer, never push it above a cap.
+bands:
+  - {name: A, label: "Very low risk", max_pd: 0.010, multiplier: 1.0, action: APPROVE}
+  - {name: B, label: "Low risk", max_pd: 0.025, multiplier: 1.0, action: APPROVE}
+  - {name: C, label: "Moderate risk", max_pd: 0.050, multiplier: 0.8, action: APPROVE}
+  - {name: D, label: "High risk", max_pd: 0.100, multiplier: 0.6, action: REVIEW}
+  - {name: E, label: "Very high risk", max_pd: 1.000, multiplier: 0.0, action: DECLINE}

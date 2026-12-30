@@ -1,0 +1,101 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="icon" href="data:,"><title>Credit scoring engine</title>
+<script src="https://cdn.tailwindcss.com"></script>
+<style type="text/tailwindcss">
+  :root { font-variant-numeric: tabular-nums; }
+  :focus-visible { @apply outline outline-2 outline-offset-2 outline-emerald-700; }
+  .card { @apply bg-white border border-stone-200 rounded-lg p-5; }
+  .card h2 { @apply font-semibold text-stone-900 mb-3; }
+  .btn { @apply px-3 py-2 rounded-md text-sm font-medium border border-stone-300 bg-white text-stone-800 hover:bg-stone-100 disabled:opacity-50 disabled:cursor-not-allowed; }
+  .btn-main { @apply px-5 py-2.5 rounded-md text-sm font-semibold bg-emerald-800 text-white hover:bg-emerald-900 disabled:opacity-50 disabled:cursor-not-allowed; }
+  .tab { @apply px-3 py-2 text-sm font-medium text-stone-600 border-b-2 border-transparent hover:text-stone-900; }
+  .tab[aria-selected="true"], .tab[aria-current="page"] { @apply text-emerald-900 border-emerald-800; }
+  .step { @apply flex items-center gap-2 text-sm text-stone-500 disabled:cursor-not-allowed; }
+  .step b { @apply grid place-items-center w-7 h-7 rounded-full border border-stone-300 bg-white font-semibold; }
+  .step[data-state="done"] b { @apply bg-emerald-100 border-emerald-700 text-emerald-900; }
+  .step[data-state="current"] { @apply text-stone-900 font-semibold; }
+  .step[data-state="current"] b { @apply bg-emerald-800 border-emerald-800 text-white; }
+  .slot { @apply relative flex flex-col rounded-lg border border-dashed border-stone-400 bg-white overflow-hidden cursor-pointer hover:border-emerald-700 focus-within:outline focus-within:outline-2 focus-within:outline-emerald-700; }
+  .slot.filled { @apply border-solid border-emerald-700; }
+  .slot.over { @apply bg-emerald-50 border-emerald-700; }
+  .field label { @apply block text-xs text-stone-600; }
+  .field input, .field select { @apply mt-1 w-full border border-stone-300 rounded-md px-2.5 py-2 text-sm text-stone-900 bg-white; }
+  .field.changed input, .field.changed select, .field.missing input, .field.missing select { @apply border-amber-600 bg-amber-50; }
+  .field p { @apply mt-1 text-xs text-stone-500; }
+  .field.changed p, .field.missing p { @apply text-amber-800; }
+  pre { @apply bg-stone-50 border border-stone-200 rounded-md p-3 text-xs overflow-auto max-h-96 whitespace-pre-wrap; }
+</style>
+</head>
+<body class="bg-stone-100 text-stone-700 min-h-screen">
+<header class="bg-white border-b border-stone-200">
+  <div class="max-w-6xl mx-auto px-4 pt-4 flex flex-wrap items-end justify-between gap-x-6 gap-y-2">
+    <div>
+      <h1 class="text-lg font-semibold text-stone-900">Credit scoring engine</h1>
+      <nav class="flex gap-2 mt-2 -mb-px" aria-label="Sections">
+        <button class="tab" data-view="application" aria-current="page">Application</button>
+        <button class="tab" data-view="simulator">Cut-off simulator</button>
+      </nav>
+    </div>
+    <p id="health" class="text-xs pb-3 text-stone-600" role="status">Checking service...</p>
+  </div>
+</header>
+<main class="max-w-6xl mx-auto p-4 pb-16">
+  <div id="view-application">
+    <nav id="steps" class="flex flex-wrap items-center gap-x-8 gap-y-2 my-4" aria-label="Progress">
+      <button class="step" data-step="1"><b>1</b>Upload documents</button>
+      <button class="step" data-step="2"><b>2</b>Check the details</button>
+      <button class="step" data-step="3"><b>3</b>Score and decision</button>
+      <button id="restart" class="btn ml-auto">New application</button>
+    </nav>
+    <p id="error" class="hidden mb-4 rounded-md border border-red-300 bg-red-50 text-red-900 text-sm px-4 py-3" role="alert"></p>
+
+    <section id="step-1">
+      <div class="flex flex-wrap items-center gap-2 mb-4 text-sm"><span>Try a sample:</span><span id="presets" class="flex flex-wrap gap-2"></span></div>
+      <div id="slots" class="grid gap-4 sm:grid-cols-2 lg:grid-cols-5"></div>
+      <div class="flex flex-wrap items-center gap-4 mt-5">
+        <button id="read" class="btn-main" disabled>Read documents</button>
+        <p id="progress" class="text-sm" role="status">Add PDF, JPG or PNG files, up to 10 MB each.</p>
+      </div>
+    </section>
+
+    <section id="step-2" class="hidden">
+      <div id="doc-flags"></div>
+      <div class="grid gap-4 lg:grid-cols-2 items-start">
+        <div class="card lg:sticky lg:top-4">
+          <div id="doc-tabs" class="flex flex-wrap border-b border-stone-200 -mt-2 mb-3" role="tablist" aria-label="Documents"></div>
+          <div id="doc-view"></div>
+        </div>
+        <form id="form" class="grid gap-4"></form>
+      </div>
+    </section>
+
+    <section id="step-3" class="hidden grid gap-4">
+      <div class="card" id="credit-score"></div>
+      <div id="decision"></div>
+      <div class="grid gap-4 lg:grid-cols-2 items-start">
+        <div class="card"><h2>What the applicant can borrow</h2><div id="limits"></div></div>
+        <div class="card"><h2>What is behind the score</h2><div id="score"></div></div>
+      </div>
+      <div class="card"><h2>Credit memo <span class="font-normal text-sm text-amber-800">Advisory only, not part of the decision</span></h2><div id="memo" class="max-w-prose"></div></div>
+      <div class="card"><h2>Audit trail</h2><div id="audit" class="text-sm"></div></div>
+    </section>
+  </div>
+
+  <section id="view-simulator" class="hidden card mt-4">
+    <h2>Cut-off simulator</h2>
+    <p class="text-sm mb-5">Shows what would happen to a portfolio of past synthetic loans at a different approval cut-off.</p>
+    <div class="grid sm:grid-cols-4 gap-6 text-sm items-end">
+      <label class="sm:col-span-2">Highest default probability approved: <strong id="cut-label" class="text-stone-900"></strong>
+        <input id="cut" type="range" min="0.2" max="15" step="0.1" value="5" class="w-full mt-2 accent-emerald-800"></label>
+      <label>Loss given default, %<input id="lgd" type="number" min="0" max="100" value="45" class="mt-1 w-full border border-stone-300 rounded-md px-2.5 py-2"></label>
+      <label>Annual margin, %<input id="margin" type="number" min="0" max="100" step="0.5" value="8" class="mt-1 w-full border border-stone-300 rounded-md px-2.5 py-2"></label>
+    </div>
+    <div id="sim" class="grid grid-cols-2 md:grid-cols-4 gap-6 mt-6 pt-5 border-t border-stone-200"></div>
+  </section>
+</main>
+<script src="app.js"></script>
+</body>
+</html>

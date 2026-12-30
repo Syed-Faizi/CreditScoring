@@ -1,0 +1,85 @@
+# Every rule is evaluated for every application (no short-circuit).
+# A rule states the condition that must HOLD. If it does not, `action` fires.
+# operator: eq | ne | lte | gte | lt | gt | in | not_in
+# value: a literal, or "$regulatory.<path>" / "$field.<name>" (a reference).
+# A missing (null) field fires REVIEW, never a silent pass.
+version: "2026.12-poc2"
+rules:
+  - id: PR01
+    description: Age at loan maturity must not exceed the product maximum
+    field: age_at_maturity
+    operator: lte
+    value: $regulatory.products.advance_salary.max_age_at_maturity_years
+    action: DECLINE
+    reason_code: AGE_AT_MATURITY_EXCEEDED
+  - id: PR02
+    description: Minimum length of service
+    field: job_length_years
+    operator: gte
+    value: $regulatory.products.advance_salary.min_job_length_years
+    action: DECLINE
+    reason_code: INSUFFICIENT_JOB_LENGTH
+  # PR03 (NBP salary account) moved to app/core_banking/rules.yaml.
+  - id: PR04
+    description: Employment type must be eligible
+    field: employment_type
+    operator: in
+    value: [permanent, contractual]
+    action: DECLINE
+    reason_code: INELIGIBLE_EMPLOYMENT_TYPE
+  - id: PR05
+    description: Contractual employees need manual confirmation of the contract term
+    field: employment_type
+    operator: ne
+    value: contractual
+    action: WARN
+    reason_code: CONTRACTUAL_EMPLOYMENT
+  - id: PR06
+    description: No facility currently in default (default_dpd_days in regulatory.yaml)
+    field: ecib_active_defaults
+    operator: eq
+    value: 0
+    action: DECLINE
+    reason_code: ACTIVE_DEFAULT
+  - id: PR07
+    description: No write-offs on the bureau report
+    field: ecib_policy_writeoffs      # 0 for no-hit; the model feature is null
+    operator: eq
+    value: 0
+    action: DECLINE
+    reason_code: WRITE_OFF_ON_RECORD
+  - id: PR08
+    description: Rescheduled facilities need review
+    field: ecib_rescheduled
+    operator: eq
+    value: 0
+    action: REVIEW
+    reason_code: RESCHEDULED_FACILITY
+  - id: PR09
+    description: Politically exposed persons need enhanced due diligence
+    field: is_pep
+    operator: eq
+    value: false
+    action: REVIEW
+    reason_code: PEP_ENHANCED_DUE_DILIGENCE
+  - id: PR10
+    description: CNIC must stay valid for the whole tenure
+    field: cnic_valid_months
+    operator: gte
+    value: $field.requested_tenure_months
+    action: REVIEW
+    reason_code: CNIC_EXPIRES_BEFORE_MATURITY
+  - id: PR11
+    description: CNIC must be valid today and verified by NADRA
+    field: nadra_verified
+    operator: eq
+    value: true
+    action: DECLINE
+    reason_code: CNIC_NOT_VERIFIED
+  - id: PR12
+    description: Requested tenure must not exceed the product maximum
+    field: requested_tenure_months
+    operator: lte
+    value: $regulatory.products.advance_salary.max_tenure_months
+    action: DECLINE
+    reason_code: TENURE_EXCEEDS_PRODUCT_MAX

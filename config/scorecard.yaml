@@ -1,0 +1,127 @@
+# EXPERT scorecard: points are hand-written judgement, not derived from data.
+# Bin lookup: `missing: true` matches a missing value, `eq` an exact number, `in` a
+# category. Otherwise the bin with the highest `min` the value reaches wins, so
+# a value on a shared edge (2 in 1-2 / 2-5) belongs to the upper bin.
+# missing in ecib_* means no bureau file: neutral points, never "clean history".
+scorecard_id: personal_loan_expert_v1
+type: expert
+base_points: 520   # 480 gave a median PD of ~4% against ~1.6% observed
+factor: 28.85      # PDO 20
+offset: 487.1      # base 600 @ 50:1 odds
+variables:
+  ecib_max_dpd_12m:
+    - {missing: true, points: 30, reason: NO_BUREAU_HISTORY}
+    - {eq: 0, points: 45, reason: CLEAN_HISTORY}
+    - {min: 1, max: 30, points: 5, reason: MINOR_DELINQ}
+    - {min: 31, max: 60, points: -30, reason: DPD_30_60}
+    - {min: 61, max: null, points: -70, reason: DPD_60_PLUS}
+  bounced_cheques_12m:
+    - {eq: 0, points: 14, reason: NO_BOUNCED_CHEQUES}
+    - {min: 1, max: 2, points: -12, reason: BOUNCED_CHEQUE}
+    - {min: 2, max: 3, points: -36, reason: MULTIPLE_BOUNCED_CHEQUES}
+    - {min: 3, max: null, points: -60, reason: FREQUENT_BOUNCED_CHEQUES}
+  existing_dbr:
+    - {min: 0, max: 5, points: 18, reason: LOW_DEBT_BURDEN}
+    - {min: 5, max: 15, points: 8}
+    - {min: 15, max: 25, points: -8}
+    - {min: 25, max: 35, points: -24, reason: HIGH_DEBT_BURDEN}
+    - {min: 35, max: null, points: -40, reason: VERY_HIGH_DEBT_BURDEN}
+  job_length_years:
+    - {min: 0, max: 1, points: -25, reason: VERY_SHORT_TENURE}
+    - {min: 1, max: 2, points: -10, reason: SHORT_TENURE}
+    - {min: 2, max: 5, points: 8}
+    - {min: 5, max: 10, points: 25}
+    - {min: 10, max: null, points: 35, reason: LONG_SERVICE}
+  account_vintage_years:
+    - {min: 0, max: 1, points: -12, reason: NEW_ACCOUNT}
+    - {min: 1, max: 3, points: -4}
+    - {min: 3, max: 8, points: 6}
+    - {min: 8, max: null, points: 12, reason: LONG_RELATIONSHIP}
+  employment_type:
+    - {in: [permanent], points: 4}
+    - {in: [contractual], points: -18, reason: CONTRACTUAL_EMPLOYMENT}
+  salary_variance_pct:
+    - {min: 0, max: 5, points: 5}
+    - {min: 5, max: 10, points: -2}
+    - {min: 10, max: 20, points: -12, reason: IRREGULAR_SALARY}
+    - {min: 20, max: null, points: -25, reason: HIGHLY_IRREGULAR_SALARY}
+  age:
+    - {min: 0, max: 26, points: -18, reason: YOUNG_APPLICANT}
+    - {min: 26, max: 32, points: -6}
+    - {min: 32, max: 52, points: 5}
+    - {min: 52, max: null, points: -8, reason: NEAR_RETIREMENT}
+  no_hit:
+    - {eq: 0, points: 0}
+    - {eq: 1, points: -3, reason: NO_BUREAU_HISTORY}
+  # Weak or indirect drivers: small points, same direction as credit judgement.
+  age_at_maturity:
+    - {min: 0, max: 57, points: 0}
+    - {min: 57, max: null, points: -3, reason: MATURES_NEAR_RETIREMENT}
+  employer_type:
+    - {in: [federal, provincial], points: 1}
+    - {in: [autonomous, semi_govt], points: 0}
+  designation_grade:
+    - {min: 1, max: 7, points: -1}
+    - {min: 7, max: 16, points: 0}
+    - {min: 16, max: null, points: 2}
+  net_monthly_income:
+    - {min: 0, max: 50000, points: -1}
+    - {min: 50000, max: 150000, points: 0}
+    - {min: 150000, max: null, points: 2}
+  dependents:
+    - {min: 0, max: 6, points: 0}
+    - {min: 6, max: null, points: -2, reason: MANY_DEPENDENTS}
+  residence_status:
+    - {in: [owned, family, govt_provided], points: 1}
+    - {in: [rented], points: -1}
+  salary_credits_12m:
+    - {min: 0, max: 9, points: -5, reason: MISSED_SALARY_CREDITS}
+    - {min: 9, max: 11, points: -1}
+    - {min: 11, max: null, points: 1}
+  avg_balance_6m:
+    - {min: 0, max: 10000, points: -2, reason: LOW_AVERAGE_BALANCE}
+    - {min: 10000, max: 100000, points: 0}
+    - {min: 100000, max: null, points: 2}
+  min_balance_breaches_12m:
+    - {min: 0, max: 3, points: 0}
+    - {min: 3, max: null, points: -5, reason: MIN_BALANCE_BREACHES}
+  existing_installments:
+    - {min: 0, max: null, points: 0}        # already captured by existing_dbr
+  ecib_active_facilities:
+    - {missing: true, points: 0}
+    - {min: 0, max: 5, points: 0}
+    - {min: 5, max: null, points: -4, reason: MANY_ACTIVE_FACILITIES}
+  ecib_total_outstanding:
+    - {missing: true, points: 0}
+    - {min: 0, max: 2000000, points: 0}
+    - {min: 2000000, max: null, points: -3, reason: HIGH_TOTAL_EXPOSURE}
+  ecib_clean_exposure:
+    - {missing: true, points: 0}
+    - {min: 0, max: 1500000, points: 0}
+    - {min: 1500000, max: null, points: -3, reason: HIGH_CLEAN_EXPOSURE}
+  ecib_dpd30_count:
+    - {missing: true, points: 0}
+    - {min: 0, max: 3, points: 0}
+    - {min: 3, max: null, points: -5, reason: REPEATED_DPD_30}
+  ecib_dpd60_count:
+    - {missing: true, points: 0}
+    - {min: 0, max: 2, points: 0}
+    - {min: 2, max: null, points: -8, reason: REPEATED_DPD_60}
+  ecib_dpd90_count:
+    - {missing: true, points: 0}
+    - {eq: 0, points: 0}
+    - {min: 1, max: null, points: -15, reason: DPD_90_ON_RECORD}
+  ecib_writeoffs:
+    - {missing: true, points: 0}
+    - {eq: 0, points: 0}
+    - {min: 1, max: null, points: -40, reason: WRITE_OFF_ON_RECORD}
+  ecib_enquiries_6m:
+    - {missing: true, points: 0}
+    - {min: 0, max: 4, points: 0}
+    - {min: 4, max: null, points: -6, reason: MANY_RECENT_ENQUIRIES}
+  requested_amount:
+    - {min: 0, max: 2000000, points: 0}
+    - {min: 2000000, max: null, points: -2}
+  requested_tenure_months:
+    - {min: 0, max: 36, points: 1}
+    - {min: 36, max: null, points: 0}

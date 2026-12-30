@@ -1,0 +1,413 @@
+{
+  "id": "creditdecisionpoc",
+  "name": "Credit decision orchestration",
+  "nodes": [
+    {
+      "id": "cf45752a-4074-5857-9d4a-9b0e203ca9c9",
+      "name": "Application webhook",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [
+        0,
+        300
+      ],
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "loan-application",
+        "responseMode": "responseNode",
+        "options": {}
+      },
+      "webhookId": "02d0c92e-d760-5da6-a804-67bcc14d7a80"
+    },
+    {
+      "id": "267ed0fa-573b-5938-a83f-7fc425be868b",
+      "name": "Config",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        220,
+        300
+      ],
+      "parameters": {
+        "mode": "manual",
+        "includeOtherFields": true,
+        "assignments": {
+          "assignments": [
+            {
+              "id": "a1",
+              "name": "api",
+              "type": "string",
+              "value": "http://127.0.0.1:8000"
+            }
+          ]
+        },
+        "options": {
+          "stripBinary": false
+        },
+        "include": "all"
+      }
+    },
+    {
+      "id": "54f00599-9ec8-547b-9a2a-897110bf0e6b",
+      "name": "Read documents",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        440,
+        300
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $('Config').item.json.api }}/api/v1/documents/extract",
+        "sendBody": true,
+        "contentType": "multipart-form-data",
+        "bodyParameters": {
+          "parameters": [
+            {
+              "parameterType": "formBinaryData",
+              "name": "cnic",
+              "inputDataFieldName": "cnic"
+            },
+            {
+              "parameterType": "formBinaryData",
+              "name": "salary_slip",
+              "inputDataFieldName": "salary_slip"
+            },
+            {
+              "parameterType": "formBinaryData",
+              "name": "employment_certificate",
+              "inputDataFieldName": "employment_certificate"
+            },
+            {
+              "parameterType": "formBinaryData",
+              "name": "application_form",
+              "inputDataFieldName": "application_form"
+            },
+            {
+              "parameterType": "formBinaryData",
+              "name": "ecib",
+              "inputDataFieldName": "ecib"
+            }
+          ]
+        },
+        "options": {
+          "timeout": 300000
+        }
+      },
+      "onError": "continueErrorOutput"
+    },
+    {
+      "id": "39ba27de-9927-597d-a801-52ca1435c4ec",
+      "name": "NADRA mock",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        880,
+        300
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $('Config').item.json.api }}/api/v1/mock/nadra",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({cnic: $('Read documents').item.json.application.cnic.value, net_monthly_income: $('Read documents').item.json.application.net_monthly_income?.value ?? undefined}) }}",
+        "options": {
+          "timeout": 30000
+        }
+      }
+    },
+    {
+      "id": "adedcf1d-80e7-5f83-a887-2be6f7227425",
+      "name": "Core banking mock",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1100,
+        300
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $('Config').item.json.api }}/api/v1/mock/core-banking",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({cnic: $('Read documents').item.json.application.cnic.value, net_monthly_income: $('Read documents').item.json.application.net_monthly_income?.value ?? undefined}) }}",
+        "options": {
+          "timeout": 30000
+        }
+      }
+    },
+    {
+      "id": "94c8c4ff-3b4f-57e0-9dac-24186a1b5d53",
+      "name": "Decision API",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1320,
+        300
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $('Config').item.json.api }}/api/v1/applications",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({...Object.fromEntries(Object.entries($('Read documents').item.json.application).map(([k, f]) => [k, f.value])), nadra: $('NADRA mock').item.json, core_banking: $('Core banking mock').item.json, document_set_id: $('Read documents').item.json.document_set_id, ecib_extraction_id: $('Read documents').item.json.ecib?.extraction_id ?? null}) }}",
+        "options": {
+          "timeout": 300000
+        }
+      }
+    },
+    {
+      "id": "231385da-ad26-5d6d-b286-b67df9475c0b",
+      "name": "Needs human review?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [
+        1540,
+        300
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict"
+          },
+          "combinator": "and",
+          "conditions": [
+            {
+              "id": "c1",
+              "leftValue": "={{ $json.decision }}",
+              "rightValue": "HUMAN_REVIEW",
+              "operator": {
+                "type": "string",
+                "operation": "equals"
+              }
+            }
+          ]
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "d937553f-c14c-5fef-9729-1f50138237a0",
+      "name": "Wait for officer",
+      "type": "n8n-nodes-base.wait",
+      "typeVersion": 1.1,
+      "position": [
+        1760,
+        200
+      ],
+      "parameters": {
+        "resume": "webhook",
+        "httpMethod": "POST",
+        "options": {}
+      },
+      "webhookId": "e0dcdbf0-2cc9-56b9-a91a-f48f9cc80aa5"
+    },
+    {
+      "id": "c0d87bb3-5a25-516d-9f0b-fd591f9677a4",
+      "name": "Respond after review",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "position": [
+        1980,
+        200
+      ],
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ JSON.stringify({engine_decision: $('Decision API').item.json, officer_response: $json.body}) }}",
+        "options": {}
+      }
+    },
+    {
+      "id": "3d3488a3-b011-511c-a39c-b996ef8d4625",
+      "name": "Respond",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "position": [
+        1760,
+        400
+      ],
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ JSON.stringify($json) }}",
+        "options": {}
+      }
+    },
+    {
+      "id": "5c562153-4637-5e48-bb33-b002054d1276",
+      "name": "All fields read?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [
+        660,
+        300
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict"
+          },
+          "combinator": "and",
+          "conditions": [
+            {
+              "id": "c1",
+              "leftValue": "={{ $json.missing_fields.length }}",
+              "rightValue": 0,
+              "operator": {
+                "type": "number",
+                "operation": "equals"
+              }
+            }
+          ]
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "e07ada58-5042-5cb5-9516-b5c6867cd5de",
+      "name": "Respond incomplete",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "position": [
+        880,
+        500
+      ],
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ JSON.stringify({error: 'Some details could not be read from the documents. Upload clearer copies or complete them in the web form.', document_set_id: $json.document_set_id, missing_fields: $json.missing_fields, flags: $json.flags}) }}",
+        "options": {
+          "responseCode": 422
+        }
+      }
+    }
+  ],
+  "connections": {
+    "Application webhook": {
+      "main": [
+        [
+          {
+            "node": "Config",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Config": {
+      "main": [
+        [
+          {
+            "node": "Read documents",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "NADRA mock": {
+      "main": [
+        [
+          {
+            "node": "Core banking mock",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Core banking mock": {
+      "main": [
+        [
+          {
+            "node": "Decision API",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Decision API": {
+      "main": [
+        [
+          {
+            "node": "Needs human review?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Needs human review?": {
+      "main": [
+        [
+          {
+            "node": "Wait for officer",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Respond",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Wait for officer": {
+      "main": [
+        [
+          {
+            "node": "Respond after review",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read documents": {
+      "main": [
+        [
+          {
+            "node": "All fields read?",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Respond incomplete",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "All fields read?": {
+      "main": [
+        [
+          {
+            "node": "NADRA mock",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Respond incomplete",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "active": false
+}
